@@ -72,6 +72,7 @@ export function XhsSentimentDashboard() {
   const [summary, setSummary] = useState<NotesSummary | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [notesHasMore, setNotesHasMore] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
   const [trends, setTrends] = useState<TrendDataPoint[]>([]);
   const [topics, setTopics] = useState<HotTopic[]>([]);
   const [competitors, setCompetitors] = useState<CompetitorData[]>([]);
@@ -86,6 +87,7 @@ export function XhsSentimentDashboard() {
       const category = tab === "all" ? undefined : tab;
       const sentimentValue = sentiment === "all" ? undefined : sentiment;
       setLoading((p) => ({ ...p, overview: true, notes: true }));
+      setNotesError(null);
 
       const overview = Promise.allSettled([
         fetchNotesSummary(category).then(setSummary),
@@ -96,6 +98,11 @@ export function XhsSentimentDashboard() {
         .then((data) => {
           setNotes(data);
           setNotesHasMore(data.length === 20);
+        })
+        .catch(() => {
+          setNotes([]);
+          setNotesHasMore(false);
+          setNotesError("笔记加载失败，请稍后重试");
         })
         .finally(() => setLoading((p) => ({ ...p, notes: false })));
 
@@ -289,19 +296,28 @@ export function XhsSentimentDashboard() {
               <SentimentBar active={sentimentFilter} onChange={setSentimentFilter} />
             </CardHeader>
             <CardContent>
-              <NotesTable
-                notes={notes}
-                loading={loading.notes}
-                keywords={
-                  // 关键词下拉跟随顶部分类：只列当前分类下的监控词
-                  activeTab === "all"
-                    ? keywordConfig?.all ?? []
-                    : keywordConfig?.[activeTab] ?? []
-                }
-                selectedKw={keywordFilter}
-                onSelectKw={setKeywordFilter}
-              />
-              {notesHasMore && !loading.notes && (
+              {notesError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[#f2c6c7] bg-[#fff5f5] px-4 py-8 text-center text-sm text-[#b52f32]"
+                >
+                  {notesError}
+                </div>
+              ) : (
+                <NotesTable
+                  notes={notes}
+                  loading={loading.notes}
+                  keywords={
+                    // 关键词下拉跟随顶部分类：只列当前分类下的监控词
+                    activeTab === "all"
+                      ? keywordConfig?.all ?? []
+                      : keywordConfig?.[activeTab] ?? []
+                  }
+                  selectedKw={keywordFilter}
+                  onSelectKw={setKeywordFilter}
+                />
+              )}
+              {notesHasMore && !loading.notes && !notesError && (
                 <button
                   onClick={loadMoreNotes}
                   className="mt-3 w-full cursor-pointer rounded-lg border border-[#dce1e9] bg-white py-2 text-xs text-[#5a6474] transition-colors hover:bg-[#eef2f8]"
